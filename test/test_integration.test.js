@@ -1,11 +1,8 @@
-import { expect } from "chai";
-import sinon from "sinon";
-
 import crypto from "crypto";
-import hi from "highland";
 import fs from "fs";
-import { fileURLToPath } from "url";
 import path, { dirname } from "path";
+import { fileURLToPath } from "url";
+
 import {
   CloudFormationClient,
   CreateStackCommand,
@@ -13,6 +10,9 @@ import {
   DescribeStacksCommand,
   waitUntilStackCreateComplete,
 } from "@aws-sdk/client-cloudformation";
+import hi from "highland";
+import { describe, beforeAll, afterEach, afterAll, it, expect, vi } from "vitest";
+
 import ddb from "../lib/ddb.js";
 
 const RUN_ID = Date.now() + "-" + crypto.randomBytes(4).toString("hex");
@@ -28,7 +28,9 @@ async function createTestResources() {
 
   const __filename = fileURLToPath(import.meta.url);
   const __dirname = dirname(__filename);
-  const TemplateBody = fs.readFileSync(path.join(__dirname, "templates", "test-resources.yaml"), { encoding: "utf-8" });
+  const TemplateBody = fs.readFileSync(path.join(__dirname, "templates", "test-resources.yaml"), {
+    encoding: "utf-8",
+  });
   const cmd = new CreateStackCommand({
     StackName,
     OnFailure: "DELETE",
@@ -61,23 +63,24 @@ async function createTestResources() {
 }
 
 describe("integration test", function () {
-  this.timeout(120000);
+  vi.setConfig({
+    testTimeout: 120000,
+    hookTimeout: 120000,
+  });
   const origArgv = process.argv;
-  const sandbox = sinon.createSandbox();
 
   const testSourceTable = `${StackName}-SourceTable`;
   const testTargetTable = `${StackName}-TargetTable`;
 
-  before(async () => {
+  beforeAll(async () => {
     await createTestResources();
   });
 
   afterEach(async () => {
     process.argv = origArgv;
-    sandbox.reset();
   });
 
-  after(async () => {
+  afterAll(async () => {
     await Promise.all(
       stacks.map(async (stack) => {
         console.error(`Deleting stack ${stack}`);
@@ -86,13 +89,9 @@ describe("integration test", function () {
     );
   });
 
-  after(() => {
-    sandbox.restore();
-  });
-
   it("should copy table contents", async function () {
     if (stacks.length === 0) {
-      return this.skip();
+      return;
     }
     await ddb.fillTable(testSourceTable, 10, 10, "pk");
 
@@ -108,8 +107,8 @@ describe("integration test", function () {
       "--parallelism",
       "20",
     ];
-    const index = await import(`../index.js?version=${Date.now() + Math.random()}`);
-    await await index.run();
+    const index = await import(`../index.js`);
+    await index.run();
 
     const targetItems = await hi(
       ddb.createScanner({
@@ -124,14 +123,18 @@ describe("integration test", function () {
 
   it("should assume roles if provided", async function () {
     if (stacks.length === 0) {
-      return this.skip();
+      return;
     }
     await ddb.fillTable(testSourceTable, 10, 10, "pk");
 
     const res = await cfn.send(new DescribeStacksCommand({ StackName }));
     const stackDetails = res.Stacks[0];
-    const writeRoleArn = stackDetails.Outputs.find((output) => output.OutputKey === "WriteRoleArn").OutputValue;
-    const scanRoleArn = stackDetails.Outputs.find((output) => output.OutputKey === "ScanRoleArn").OutputValue;
+    const writeRoleArn = stackDetails.Outputs.find(
+      (output) => output.OutputKey === "WriteRoleArn",
+    ).OutputValue;
+    const scanRoleArn = stackDetails.Outputs.find(
+      (output) => output.OutputKey === "ScanRoleArn",
+    ).OutputValue;
 
     process.argv = [
       "node",
@@ -149,8 +152,8 @@ describe("integration test", function () {
       "--parallelism",
       "20",
     ];
-    const index = await import(`../index.js?version=${Date.now() + Math.random()}`);
-    await await index.run();
+    const index = await import(`../index.js`);
+    await index.run();
 
     const targetItems = await hi(
       ddb.createScanner({

@@ -27,10 +27,15 @@ async function main() {
       desc: "The name of the partition key attribute of the given table",
       required: true,
     }).argv;
-  await ddb.fillTable(args.targetTable, parseInt(args.numItems), parseInt(args.rate), args.partitionKey);
+  await ddb.fillTable(
+    args.targetTable,
+    parseInt(args.numItems),
+    parseInt(args.rate),
+    args.partitionKey,
+  );
 }
 
 main().then(
-  (res) => console.log("Done"),
+  () => console.log("Done"),
   (err) => console.error(err, "Done"),
 );
