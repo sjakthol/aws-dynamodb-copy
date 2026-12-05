@@ -1,11 +1,11 @@
 "use strict";
 
-import { pathToFileURL } from "url";
 import { realpathSync } from "fs";
+import { pathToFileURL } from "url";
 
+import hi from "highland";
 import yargs from "yargs";
 import { hideBin } from "yargs/helpers";
-import hi from "highland";
 
 import ddb from "./lib/ddb.js";
 import utils from "./lib/utils.js";
@@ -93,7 +93,7 @@ function run() {
 /* istanbul ignore next */
 if (import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   run().then(
-    (res) => console.log("Done"),
+    () => console.log("Done"),
     (err) => console.error(err, "Done"),
   );
 }
